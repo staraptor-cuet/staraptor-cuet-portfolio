@@ -441,27 +441,8 @@ export default function GalleryPage() {
                         unoptimized={item.src.startsWith('data:') || item.src.startsWith('http')}
                       />
 
-                      {/* Subtle Top & Bottom Scrim Gradients */}
-                      <div className="absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-black/75 via-black/25 to-transparent pointer-events-none z-[1] opacity-80 group-hover:opacity-100 transition-opacity" />
-                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/75 via-black/25 to-transparent pointer-events-none z-[1] opacity-0 group-hover:opacity-100 transition-opacity" />
-
-                      {/* Top Badges */}
-                      <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
-                        <span className="text-[9px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-white truncate max-w-[60%]">
-                          {item.category || 'Media'}
-                        </span>
-                        {item.isCover ? (
-                          <span className="text-[9px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#D04741] border border-[#ff6660] text-white flex items-center gap-1 shrink-0">
-                            <span>★</span>
-                            <span>Cover</span>
-                          </span>
-                        ) : item.project ? (
-                          <span className="text-[9px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/85 backdrop-blur-md border border-[#EF5F5A]/70 text-white flex items-center gap-1 truncate max-w-[45%]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#EF5F5A] shrink-0" />
-                            <span className="truncate">{item.project}</span>
-                          </span>
-                        ) : null}
-                      </div>
+                      {/* Subtle Bottom Hover Scrim */}
+                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/60 via-black/20 to-transparent pointer-events-none z-[1] opacity-0 group-hover:opacity-100 transition-opacity" />
 
                       {/* Hover Quick Zoom Pill */}
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
