@@ -54,6 +54,7 @@ export default function GalleryPage() {
 
   // Justified row-gallery layout state
   const galleryContainerRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const [aspectRatios, setAspectRatios] = useState<Record<string, number>>({});
 
@@ -140,6 +141,24 @@ export default function GalleryPage() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [loading, filteredItems.length]);
+
+  // Infinite scroll: automatically load more photos as user scrolls down
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || visibleCount >= filteredItems.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + ITEMS_PER_PAGE, filteredItems.length));
+        }
+      },
+      { rootMargin: '250px 0px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, filteredItems.length]);
 
   // Lightbox navigation
   const openLightbox = (index: number) => {
@@ -470,19 +489,10 @@ export default function GalleryPage() {
           </div>
         )}
 
-        {/* Load More Button (Pagination) */}
+        {/* Infinite Scroll Sentinel */}
         {visibleCount < filteredItems.length && (
-          <div className="mt-14 text-center">
-            <Button
-              onClick={() => setVisibleCount((prev) => prev + ITEMS_PER_PAGE)}
-              size="lg"
-              className="rounded-xl font-bold px-8 py-3 bg-[#181818] hover:bg-[#D04741] text-white border border-white/10 hover:border-[#D04741] transition-all shadow-xl group"
-            >
-              <span>Load More Photographs</span>
-              <span className="text-xs font-mono ml-2 text-gray-400 group-hover:text-white">
-                ({filteredItems.length - visibleCount} remaining)
-              </span>
-            </Button>
+          <div ref={loadMoreRef} className="h-10 w-full mt-8 flex items-center justify-center">
+            <div className="w-5 h-5 border-2 border-[#D04741]/60 border-t-transparent rounded-full animate-spin" />
           </div>
         )}
 
