@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -49,8 +49,26 @@ export default function GalleryPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Pagination / Load more
-  const ITEMS_PER_PAGE = 9;
+  const ITEMS_PER_PAGE = 18;
   const [visibleCount, setVisibleCount] = useState<number>(ITEMS_PER_PAGE);
+
+  // Justified row-gallery layout state
+  const galleryContainerRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+  const [aspectRatios, setAspectRatios] = useState<Record<string, number>>({});
+
+  const handleImageLoad = useCallback((key: string, img: HTMLImageElement) => {
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    const rawRatio = img.naturalWidth / img.naturalHeight;
+    const clampedRatio = Math.min(2.5, Math.max(0.55, rawRatio));
+    setAspectRatios((prev) => {
+      const existing = prev[key];
+      if (existing !== undefined && Math.abs(existing - clampedRatio) < 0.01) {
+        return prev;
+      }
+      return { ...prev, [key]: clampedRatio };
+    });
+  }, []);
 
   // Lightbox state
   const [activePhotoIndex, setActivePhotoIndex] = useState<number | null>(null);
@@ -108,6 +126,21 @@ export default function GalleryPage() {
     setVisibleCount(ITEMS_PER_PAGE);
   }, [selectedCategory, selectedProject, selectedYear, searchQuery]);
 
+  useEffect(() => {
+    const el = galleryContainerRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const w = el.clientWidth;
+      if (w > 0) setContainerWidth(w);
+    };
+
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, filteredItems.length]);
+
   // Lightbox navigation
   const openLightbox = (index: number) => {
     setActivePhotoIndex(index);
@@ -142,6 +175,76 @@ export default function GalleryPage() {
   }, [activePhotoIndex, nextPhoto, prevPhoto]);
 
   const currentPhoto = activePhotoIndex !== null ? filteredItems[activePhotoIndex] : null;
+
+  // Build justified rows: equal row height per row, natural aspect-ratio widths (zigzag columns)
+  const visibleItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount]
+  );
+
+  const justifiedRows = useMemo(() => {
+    const gap = containerWidth >= 640 ? 14 : 10;
+    const targetRowHeight = containerWidth >= 1024 ? 220 : containerWidth >= 640 ? 190 : 160;
+    const effectiveWidth = containerWidth > 0 ? containerWidth : 1200;
+
+    type RowItem = { item: GalleryItem; index: number; key: string; ratio: number; width: number };
+    const rows: { height: number; items: RowItem[] }[] = [];
+
+    let currentItems: { item: GalleryItem; index: number; key: string; ratio: number }[] = [];
+    let currentRatioSum = 0;
+
+    const finalizeRow = (items: typeof currentItems, ratioSum: number, justify: boolean) => {
+      if (items.length === 0) return;
+      const totalGap = gap * (items.length - 1);
+      const availableWidth = Math.max(effectiveWidth - totalGap, 100);
+      const rowHeight = justify ? availableWidth / ratioSum : targetRowHeight;
+
+      rows.push({
+        height: rowHeight,
+        items: items.map((entry) => ({
+          ...entry,
+          width: entry.ratio * rowHeight,
+        })),
+      });
+    };
+
+    visibleItems.forEach((item, idx) => {
+      const key = item.id || `${item.src}-${idx}`;
+      const ratio = aspectRatios[key] ?? 4 / 3;
+      const nextItems = [...currentItems, { item, index: idx, key, ratio }];
+      const nextRatioSum = currentRatioSum + ratio;
+
+      const nextRowWidth = nextRatioSum * targetRowHeight + gap * (nextItems.length - 1);
+
+      if (nextRowWidth >= effectiveWidth && currentItems.length > 0) {
+        const heightWithout = (effectiveWidth - gap * (currentItems.length - 1)) / currentRatioSum;
+        const heightWith = (effectiveWidth - gap * (nextItems.length - 1)) / nextRatioSum;
+
+        if (Math.abs(heightWith - targetRowHeight) <= Math.abs(heightWithout - targetRowHeight)) {
+          finalizeRow(nextItems, nextRatioSum, true);
+          currentItems = [];
+          currentRatioSum = 0;
+        } else {
+          finalizeRow(currentItems, currentRatioSum, true);
+          currentItems = [{ item, index: idx, key, ratio }];
+          currentRatioSum = ratio;
+        }
+      } else {
+        currentItems = nextItems;
+        currentRatioSum = nextRatioSum;
+      }
+    });
+
+    if (currentItems.length > 0) {
+      const totalGap = gap * (currentItems.length - 1);
+      const naturalWidth = currentRatioSum * targetRowHeight + totalGap;
+      // Only justify the last row if it already fills most of the row width
+      const shouldJustifyLast = naturalWidth >= effectiveWidth * 0.78;
+      finalizeRow(currentItems, currentRatioSum, shouldJustifyLast);
+    }
+
+    return { rows, gap };
+  }, [visibleItems, containerWidth, aspectRatios]);
 
   return (
     <div className="bg-[#202020] min-h-screen py-12 md:py-20 text-gray-sub flex flex-col items-center justify-start">
@@ -301,87 +404,87 @@ export default function GalleryPage() {
             </Button>
           </div>
         ) : (
-          <div className="flex flex-wrap justify-center gap-5 sm:gap-6">
-            {filteredItems.slice(0, visibleCount).map((item, idx) => (
-              <motion.div
-                key={item.id || idx}
-                initial={{ opacity: 0, y: 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: (idx % 6) * 0.06 }}
-                onClick={() => openLightbox(idx)}
-                className="w-full sm:w-[calc(50%-0.8rem)] md:w-[calc(33.333%-1rem)] lg:w-[calc(25%-1.2rem)] max-w-[340px] group cursor-pointer relative bg-[#181818] rounded-2xl overflow-hidden border border-white/10 hover:border-[#D04741]/60 shadow-xl transition-all duration-300 flex flex-col justify-between"
+          <div
+            ref={galleryContainerRef}
+            className="w-full flex flex-col"
+            style={{ gap: `${justifiedRows.gap}px` }}
+          >
+            {justifiedRows.rows.map((row, rowIdx) => (
+              <div
+                key={`row-${rowIdx}`}
+                className="flex items-stretch w-full"
+                style={{ gap: `${justifiedRows.gap}px` }}
               >
-                {/* Photo Image Aspect */}
-                <div className="relative aspect-[16/10] bg-black/50 overflow-hidden">
-                  <Image
-                    src={item.src}
-                    alt={item.title}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    unoptimized={item.src.startsWith('data:') || item.src.startsWith('http')}
-                  />
+                {row.items.map(({ item, index, key, width }) => (
+                  <motion.div
+                    key={key}
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4, delay: (index % 6) * 0.04 }}
+                    onClick={() => openLightbox(index)}
+                    style={{ width: `${width}px` }}
+                    className="shrink-0 group cursor-pointer relative bg-[#181818] rounded-xl overflow-hidden border border-white/10 hover:border-[#D04741]/60 shadow-xl transition-all duration-300 flex flex-col"
+                  >
+                    {/* Equal-height photo container per row, natural aspect-ratio width */}
+                    <div
+                      className="relative w-full bg-black/50 overflow-hidden"
+                      style={{ height: `${Math.round(row.height)}px` }}
+                    >
+                      <Image
+                        src={item.src}
+                        alt={item.title}
+                        fill
+                        onLoad={(e) => handleImageLoad(key, e.currentTarget)}
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        unoptimized={item.src.startsWith('data:') || item.src.startsWith('http')}
+                      />
 
-                  {/* Dual Top & Bottom Scrim Gradients for guaranteed contrast on ANY background */}
-                  <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none z-[1]" />
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none z-[1]" />
+                      {/* Subtle Top & Bottom Scrim Gradients */}
+                      <div className="absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-black/75 via-black/25 to-transparent pointer-events-none z-[1] opacity-80 group-hover:opacity-100 transition-opacity" />
+                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/75 via-black/25 to-transparent pointer-events-none z-[1] opacity-0 group-hover:opacity-100 transition-opacity" />
 
-                  {/* Top Badges (High Contrast Solid Pills) */}
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-10">
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2.5 py-1 rounded-full bg-black/85 backdrop-blur-md border border-white/20 text-white shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                      {item.category || 'Media'}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {item.isCover && (
-                        <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2.5 py-1 rounded-full bg-[#D04741] border border-[#ff6660] text-white shadow-[0_2px_8px_rgba(0,0,0,0.8)] flex items-center gap-1">
-                          <span>★</span>
-                          <span>Cover</span>
+                      {/* Top Badges */}
+                      <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
+                        <span className="text-[9px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-white truncate max-w-[60%]">
+                          {item.category || 'Media'}
+                        </span>
+                        {item.isCover ? (
+                          <span className="text-[9px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#D04741] border border-[#ff6660] text-white flex items-center gap-1 shrink-0">
+                            <span>★</span>
+                            <span>Cover</span>
+                          </span>
+                        ) : item.project ? (
+                          <span className="text-[9px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-black/85 backdrop-blur-md border border-[#EF5F5A]/70 text-white flex items-center gap-1 truncate max-w-[45%]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#EF5F5A] shrink-0" />
+                            <span className="truncate">{item.project}</span>
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {/* Hover Quick Zoom Pill */}
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+                        <div className="p-2.5 rounded-full bg-black/80 backdrop-blur-md border border-white/30 text-white shadow-2xl group-hover:scale-110 transition-transform">
+                          <Maximize2 size={16} />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Uniform Compact Card Footer (keeps every row bottom aligned) */}
+                    <div className="px-3 py-2 bg-[#181818] flex items-center justify-between gap-2 border-t border-white/5">
+                      <h3 className="text-xs font-semibold font-montserrat text-white group-hover:text-[#ff7872] transition-colors truncate">
+                        {item.title}
+                      </h3>
+                      {item.date && (
+                        <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                          {item.date}
                         </span>
                       )}
-                      {item.project && !item.isCover && (
-                        <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2.5 py-1 rounded-full bg-black/90 backdrop-blur-md border border-[#EF5F5A] text-white shadow-[0_2px_8px_rgba(0,0,0,0.8)] flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#EF5F5A]" />
-                          <span>{item.project}</span>
-                        </span>
-                      )}
                     </div>
-                  </div>
-
-                  {/* Hover Quick Zoom Pill */}
-                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
-                    <div className="p-3 rounded-full bg-black/80 backdrop-blur-md border border-white/30 text-white shadow-2xl group-hover:scale-110 transition-transform">
-                      <Maximize2 size={18} />
-                    </div>
-                  </div>
-
-                  {/* Date Stamp on Card (High-Contrast Solid Dark Pill with Border) */}
-                  <div className="absolute bottom-3 right-3 z-10 px-2.5 py-1 rounded-full bg-black/85 backdrop-blur-md border border-white/20 text-white text-[10px] font-mono font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                    <Calendar size={11} className="text-[#EF5F5A]" />
-                    <span className="text-gray-100">{item.date}</span>
-                  </div>
-                </div>
-
-                {/* Card Meta Content */}
-                <div className="p-4 bg-[#181818] space-y-1.5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="text-base font-bold font-montserrat text-white group-hover:text-[#ff7872] transition-colors line-clamp-1">
-                      {item.title}
-                    </h3>
-                    {item.caption && (
-                      <p className="text-xs text-gray-400 line-clamp-2 mt-1 leading-relaxed">
-                        {item.caption}
-                      </p>
-                    )}
-                  </div>
-
-                  {item.project && item.isCover && (
-                    <div className="pt-2 text-[11px] font-mono text-gray-500">
-                      Project: <span className="text-gray-300 font-semibold">{item.project}</span>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
+                  </motion.div>
+                ))}
+              </div>
             ))}
           </div>
         )}
