@@ -11,6 +11,11 @@ export function useSiteContent() {
   const [error, setError] = useState<string | null>(null);
 
   const applyDraft = useCallback((base: SiteContent): SiteContent => {
+    if (typeof window === 'undefined') return base;
+    const isPreviewParam = new URLSearchParams(window.location.search).get('preview') === 'true';
+    const isIframe = window.self !== window.top;
+    if (!isPreviewParam && !isIframe) return base;
+
     const draft = getPreviewDraft();
     if (!draft) return base;
     return {
