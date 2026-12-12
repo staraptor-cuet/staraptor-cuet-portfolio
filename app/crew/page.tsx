@@ -205,6 +205,7 @@ const SUB_TEAMS = [
   { id: 'BRANDING', label: 'Branding' },
   { id: 'RESEARCH', label: 'Research' },
   { id: 'SOFTWARE', label: 'Software' },
+  { id: 'HARDWARE', label: 'Hardware' },
   { id: 'DOCS', label: 'Documentation' },
 ];
 
@@ -255,6 +256,7 @@ export default function CrewPage() {
   const brandingCrew = teamMembers.filter(m => m.designation.includes("Branding"));
   const researchCrew = teamMembers.filter(m => m.designation.includes("Research"));
   const softwareCrew = teamMembers.filter(m => m.designation.includes("Software"));
+  const hardwareCrew = teamMembers.filter(m => m.designation.includes("Hardware"));
   const documentationCrew = teamMembers.filter(m => m.designation.includes("Documentation"));
   const otherCrew = teamMembers.filter(m => 
     m.designation !== "Project Lead" &&
@@ -263,6 +265,7 @@ export default function CrewPage() {
     !m.designation.includes("Branding") &&
     !m.designation.includes("Research") &&
     !m.designation.includes("Software") &&
+    !m.designation.includes("Hardware") &&
     !m.designation.includes("Documentation")
   );
 
@@ -665,6 +668,15 @@ export default function CrewPage() {
                 title="Software Crew"
                 icon={Code2}
                 members={softwareCrew}
+                onOpenEmail={setEmailModalMember}
+              />
+            )}
+
+            {(selectedSubTeam === 'ALL' || selectedSubTeam === 'HARDWARE') && hardwareCrew.length > 0 && (
+              <CrewSection
+                title="Hardware Crew"
+                icon={Cpu}
+                members={hardwareCrew}
                 onOpenEmail={setEmailModalMember}
               />
             )}

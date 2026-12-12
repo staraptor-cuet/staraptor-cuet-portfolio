@@ -55,6 +55,8 @@ export default function AdminCrewPage() {
     'Research Team',
     'Software Team Lead',
     'Software Team',
+    'Hardware Team Lead',
+    'Hardware Team',
     'Branding & Communication Team Lead',
     'Branding & Communication Team',
     'Documentation Team Lead',
@@ -402,6 +404,10 @@ export default function AdminCrewPage() {
                         <option value="Software Team Lead">Software Team Lead</option>
                         <option value="Software Team">Software Team</option>
                       </optgroup>
+                      <optgroup label="Hardware Sub-Team">
+                        <option value="Hardware Team Lead">Hardware Team Lead</option>
+                        <option value="Hardware Team">Hardware Team</option>
+                      </optgroup>
                       <optgroup label="Branding & Communication">
                         <option value="Branding & Communication Team Lead">Branding & Communication Team Lead</option>
                         <option value="Branding & Communication Team">Branding & Communication Team</option>
@@ -433,6 +439,7 @@ export default function AdminCrewPage() {
                       { label: 'Simulation', base: 'Simulation Team' },
                       { label: 'Research', base: 'Research Team' },
                       { label: 'Software', base: 'Software Team' },
+                      { label: 'Hardware', base: 'Hardware Team' },
                       { label: 'Branding', base: 'Branding & Communication Team' },
                       { label: 'Docs', base: 'Documentation Team' },
                     ].map((item) => {
