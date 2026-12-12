@@ -60,8 +60,11 @@ export async function PUT(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, content: updated });
-  } catch {
-    return NextResponse.json({ error: 'Failed to update content' }, { status: 500 });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || 'Failed to update content' },
+      { status: 500 }
+    );
   }
 }
 

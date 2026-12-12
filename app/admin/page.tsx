@@ -17,7 +17,9 @@ import {
   Layers,
   Award,
   Home,
-  Trophy
+  Trophy,
+  Database,
+  AlertTriangle
 } from 'lucide-react';
 import { SiteContent } from '@/lib/types';
 
@@ -25,6 +27,7 @@ export default function AdminDashboardPage() {
   const [content, setContent] = useState<SiteContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [storageInfo, setStorageInfo] = useState<any>(null);
+  const [databaseInfo, setDatabaseInfo] = useState<any>(null);
 
   useEffect(() => {
     Promise.all([
@@ -34,6 +37,7 @@ export default function AdminDashboardPage() {
       .then(([contentData, sessionData]) => {
         setContent(contentData);
         setStorageInfo(sessionData.storage);
+        setDatabaseInfo(sessionData.database);
       })
       .catch((err) => console.error('Dashboard load error:', err))
       .finally(() => setLoading(false));
@@ -80,7 +84,14 @@ export default function AdminDashboardPage() {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-white">
-                Storage Engine: {storageInfo?.isCloudConnected ? 'Supabase Cloud Storage' : 'Local Laptop Storage'}
+                Media Storage:{' '}
+                {storageInfo?.provider === 'cloudinary'
+                  ? 'Cloudinary Global CDN'
+                  : storageInfo?.provider === 'r2'
+                  ? 'Cloudflare R2'
+                  : storageInfo?.isCloudConnected
+                  ? 'Supabase Cloud Storage'
+                  : 'Local Laptop Storage'}
               </h3>
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                 storageInfo?.isCloudConnected ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
@@ -101,6 +112,41 @@ export default function AdminDashboardPage() {
           <ArrowRight size={14} />
         </Link>
       </div>
+
+      {/* Database Persistence Status Alert */}
+      {databaseInfo && (!databaseInfo.connected || !databaseInfo.hasServiceRoleKey) && (
+        <div className="p-4 sm:p-5 rounded-xl border border-red-500/30 bg-red-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="p-3 rounded-xl bg-red-500/15 text-red-400 shrink-0">
+              <AlertTriangle size={22} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-white">
+                  Database Persistence Not Ready
+                </h3>
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-red-500/20 text-red-300">
+                  Action Required
+                </span>
+              </div>
+              <p className="text-xs text-red-200/80 mt-1 leading-relaxed">
+                {!databaseInfo.tableExists
+                  ? "The 'site_content' table does not exist in Supabase yet. Run the SQL setup in Cloud Storage Setup."
+                  : !databaseInfo.connected
+                  ? `Supabase error: ${databaseInfo.error || 'Unable to connect'}.`
+                  : 'SUPABASE_SERVICE_ROLE_KEY is missing in Vercel Environment Variables. Admin edits cannot be saved permanently without it.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin/storage-setup"
+            className="shrink-0 text-xs font-bold px-4 py-2 rounded-lg bg-[#D04741] hover:bg-[#e35651] text-white transition-colors flex items-center gap-1.5"
+          >
+            <Database size={14} />
+            <span>Fix Database Setup</span>
+          </Link>
+        </div>
+      )}
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
